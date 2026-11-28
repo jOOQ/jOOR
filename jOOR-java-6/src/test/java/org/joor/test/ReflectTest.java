@@ -176,6 +176,10 @@ public class ReflectTest {
         // Static methods
         // --------------
         assertEquals(Test4.class, onClass(Test4.class).call("s_method").get());
+
+        // [#141] Static calls can be chained after a static void method
+        assertEquals(Test4.class, onClass(Test4.class).call("s_method").type());
+        assertEquals(Test4.class, onClass(Test4.class).call("s_method").call("s_method").get());
     }
 
     @Test
@@ -222,6 +226,15 @@ public class ReflectTest {
 
         TestHierarchicalMethodsBase baseClass = new TestHierarchicalMethodsBase();
         assertEquals(TestHierarchicalMethodsBase.PRIVATE_RESULT, on(baseClass).call("priv_method", 1).get());
+    }
+
+    @Test
+    public void testPrivateMethodsInHierarchyWithBoxingAndNulls() throws Exception {
+        // [#136] Neither of these can match exactly
+        TestHierarchicalMethodsSubclass subclass = new TestHierarchicalMethodsSubclass();
+        assertEquals(TestHierarchicalMethodsBase.PRIVATE_RESULT, on(subclass).call("priv_obj_method", (Object) null).get());
+        assertEquals(TestHierarchicalMethodsBase.PRIVATE_RESULT, on(subclass).call("priv_obj_method", 1).get());
+        assertEquals(TestHierarchicalMethodsSubclass.PRIVATE_RESULT, on(subclass).call("pub_method", 1).get());
     }
 
     @Test
@@ -297,6 +310,33 @@ public class ReflectTest {
         assertEquals(1, accessible(TestHierarchicalMethodsSubclass.class.getDeclaredField("visibleField3")).get(test2));
 
         assertNull(accessible(null));
+    }
+
+    public interface InterfaceWithConstant {
+        String CONSTANT = "CONSTANT";
+    }
+
+    public static class ClassWithInterfaceConstant implements InterfaceWithConstant {}
+
+    @Test
+    public void testFieldLookup() throws Exception {
+        // [#137] Public fields from interfaces, private fields from super classes, and missing fields
+        assertEquals("CONSTANT", on(new ClassWithInterfaceConstant()).get("CONSTANT"));
+        assertEquals("CONSTANT", onClass(ClassWithInterfaceConstant.class).get("CONSTANT"));
+        assertEquals(0, (int) (Integer) on(new TestHierarchicalMethodsSubclass()).get("invisibleField1"));
+
+        try {
+            on(new TestHierarchicalMethodsSubclass()).get("doesNotExist");
+            fail();
+        }
+        catch (ReflectException expected) {
+            Throwable cause = expected;
+            while (cause.getCause() != null)
+                cause = cause.getCause();
+
+            assertTrue(cause instanceof NoSuchFieldException);
+            assertEquals("doesNotExist", cause.getMessage());
+        }
     }
 
     @Test
@@ -413,6 +453,23 @@ public class ReflectTest {
         assertTrue(on(test2).fields().containsKey("visibleField1"));
         assertTrue(on(test2).fields().containsKey("visibleField2"));
         assertTrue(on(test2).fields().containsKey("visibleField3"));
+    }
+
+    public static class FieldMapParent {
+        public String x = "parent";
+    }
+
+    public static class FieldMapChild extends FieldMapParent {
+        @SuppressWarnings("unused")
+        private String x = "child";
+    }
+
+    @Test
+    public void testFieldMapWithHiddenPublicField() {
+        // [#138] The map contains the most specific field, not the public one
+        Map<String, Reflect> fields = on(new FieldMapChild()).fields();
+        assertEquals(1, fields.size());
+        assertEquals("child", fields.get("x").get());
     }
 
     @Test
@@ -536,6 +593,39 @@ public class ReflectTest {
         void setId(String value);
         boolean isInitialized();
         void setInitialized(boolean value);
+    }
+
+    @Test
+    public void testMapProxyDispatchesToMapMethods() {
+        Map<String, Object> map = new HashMap<String, Object>();
+        MapLikeProxy proxy = on(map).as(MapLikeProxy.class);
+
+        // Actual map methods take precedence over getter / setter emulation,
+        // even if their names look like getters
+        assertTrue(proxy.isEmpty());
+        proxy.setFoo("abc");
+        assertFalse(proxy.isEmpty());
+        assertEquals(1, proxy.size());
+        assertEquals("abc", proxy.get("foo"));
+        assertEquals("abc", proxy.getFoo());
+        assertFalse(map.containsKey("empty"));
+
+        try {
+            proxy.doesNotExist(1);
+            fail();
+        }
+        catch (ReflectException expected) {
+            assertTrue(expected.getCause() instanceof NoSuchMethodException);
+        }
+    }
+
+    public interface MapLikeProxy {
+        boolean isEmpty();
+        int size();
+        Object get(Object key);
+        String getFoo();
+        void setFoo(String foo);
+        void doesNotExist(int i);
     }
 
     @Test
