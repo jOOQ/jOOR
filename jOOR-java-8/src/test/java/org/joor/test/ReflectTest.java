@@ -629,6 +629,28 @@ public class ReflectTest {
     }
 
     @Test
+    public void testMapProxyPropagatesMethodFailure() {
+        final IllegalStateException failure = new IllegalStateException("could not update foo");
+        Map<String, Object> map = new HashMap<String, Object>() {
+            public void setFoo(String foo) {
+                throw failure;
+            }
+        };
+        map.put("foo", "before");
+        MapLikeProxy proxy = on(map).as(MapLikeProxy.class);
+
+        try {
+            proxy.setFoo("after");
+            fail("Expected the backing method failure");
+        }
+        catch (ReflectException expected) {
+            assertEquals(failure, expected.getCause().getCause());
+        }
+
+        assertEquals("before", map.get("foo"));
+    }
+
+    @Test
     public void testPrivateField() throws Exception {
         class Foo {
             private String bar;

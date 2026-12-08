@@ -19,6 +19,7 @@ import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -860,6 +861,11 @@ public class Reflect {
                         return on(type, object).call(name, args).get();
                     }
                     catch (ReflectException x) {
+                        // The backing method ran and failed. Do not fall back
+                        // to map properties or a default interface method.
+                        if (x.getCause() instanceof InvocationTargetException)
+                            throw x;
+
                         e = x;
                     }
                 }
