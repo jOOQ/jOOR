@@ -15,6 +15,7 @@ package org.joor;
 
 
 
+import java.io.Writer;
 import java.util.Arrays;
 
 import java.util.Collections;
@@ -30,11 +31,13 @@ public final class CompileOptions {
     final List<? extends Processor> processors;
     final List<String>              options;
     final ClassLoader               classLoader;
+    final Writer                    writer;
 
     public CompileOptions() {
         this(
             Collections.emptyList(),
             Collections.emptyList(),
+            null,
             null
         );
     }
@@ -42,11 +45,13 @@ public final class CompileOptions {
     private CompileOptions(
         List<? extends Processor> processors,
         List<String> options,
-        ClassLoader classLoader
+        ClassLoader classLoader,
+        Writer writer
     ) {
         this.processors = processors;
         this.options = options;
         this.classLoader = classLoader;
+        this.writer = writer;
     }
 
     public final CompileOptions processors(Processor... newProcessors) {
@@ -54,7 +59,7 @@ public final class CompileOptions {
     }
 
     public final CompileOptions processors(List<? extends Processor> newProcessors) {
-        return new CompileOptions(newProcessors, options, classLoader);
+        return new CompileOptions(newProcessors, options, classLoader, writer);
     }
 
     public final CompileOptions options(String... newOptions) {
@@ -62,7 +67,7 @@ public final class CompileOptions {
     }
 
     public final CompileOptions options(List<String> newOptions) {
-        return new CompileOptions(processors, newOptions, classLoader);
+        return new CompileOptions(processors, newOptions, classLoader, writer);
     }
 
     final boolean hasOption(String opt) {
@@ -74,7 +79,19 @@ public final class CompileOptions {
     }
 
     public final CompileOptions classLoader(ClassLoader newClassLoader) {
-        return new CompileOptions(processors, options, newClassLoader);
+        return new CompileOptions(processors, options, newClassLoader, writer);
+    }
+
+    /**
+     * Append compiler output, including annotation processor diagnostics, to
+     * the supplied writer when the compilation task returns, even if it
+     * reports a compilation error. The caller is responsible for flushing
+     * and closing the writer.
+     *
+     * @param newWriter the destination, or <code>null</code> to disable copying
+     */
+    public final CompileOptions writer(Writer newWriter) {
+        return new CompileOptions(processors, options, classLoader, newWriter);
     }
 }
 

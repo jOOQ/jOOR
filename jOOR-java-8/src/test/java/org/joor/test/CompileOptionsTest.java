@@ -23,6 +23,7 @@ import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.io.Serializable;
+import java.io.StringWriter;
 import java.io.Writer;
 import java.util.Collections;
 import java.util.Set;
@@ -38,6 +39,7 @@ import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import javax.tools.Diagnostic;
 
 import org.joor.CompileOptions;
 import org.joor.Reflect;
@@ -289,6 +291,34 @@ public class CompileOptionsTest {
         }
         catch (ReflectException expected) {
             assertTrue(p.processed);
+        }
+    }
+
+    @Test
+    public void testProcessorOutput() {
+        StringWriter out = new StringWriter();
+        CompileOptions options = new CompileOptions().writer(out).processors(new AProcessor() {
+            @Override
+            public void init(ProcessingEnvironment env) {
+                env.getMessager().printMessage(Diagnostic.Kind.NOTE, "processor message");
+            }
+        });
+
+        Reflect.process("p.Message", "package p; public class Message {}", options);
+        assertTrue(out.toString().contains("processor message"));
+    }
+
+    @Test
+    public void testCompilerErrorOutput() {
+        StringWriter out = new StringWriter();
+        try {
+            Reflect.compile("p.Invalid", "package p; public class Invalid extends MissingType {}",
+                new CompileOptions().writer(out));
+            fail("Class should not compile");
+        }
+        catch (ReflectException expected) {
+            assertTrue(out.toString().contains("MissingType"));
+            assertTrue(expected.getMessage().contains(out.toString()));
         }
     }
 

@@ -19,6 +19,7 @@ package org.joor;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.io.StringWriter;
 import java.lang.invoke.MethodHandles;
@@ -110,6 +111,15 @@ class Compile {
                     task.setProcessors(compileOptions.processors);
 
                 task.call();
+
+                if (compileOptions.writer != null && out.getBuffer().length() > 0) {
+                    try {
+                        compileOptions.writer.write(out.toString());
+                    }
+                    catch (IOException e) {
+                        throw new ReflectException("Error writing compiler output: " + out, e);
+                    }
+                }
 
                 if (fileManager.isEmpty()) {
                     if (!expectResult)
